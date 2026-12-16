@@ -3861,7 +3861,7 @@ static void APP_SnAutoTask(void)
 {
     meas_snapshot_t snap;
     sn_det_state_t  st;
-    uint16_t        raw;
+    uint32_t        mv;
 
     if (s_sn_en == 0u) {
         return;
@@ -3877,14 +3877,16 @@ static void APP_SnAutoTask(void)
     }
 
     MEAS_Snapshot(&snap);
-    raw = snap.ch[MEAS_CH_V33].raw;
+    mv = snap.ch[MEAS_CH_CUR2].mv;
 
-    if (raw > (uint16_t)SN_DET_PRESENT_RAW) {
+    /* 2026-12-16：在位判据从 3.3V 改成 CUR2（相电流2）的窄带 1500~1700 mV。
+     *   实测：未下压 980mV / 下压上电 1662mV → 落差 682mV。
+     *   这条只用来判"DUT 有没有上电"，不做精密测量，所以窄带放宽到 1500~1700。
+     *   （3.3V 那条路现在读 1mV，已不能用来判在位。）*/
+    if ((mv >= (uint32_t)SN_DET_CUR2_LO_MV) && (mv <= (uint32_t)SN_DET_CUR2_HI_MV)) {
         st = SN_DET_ST_PRESENT;
-    } else if (raw < (uint16_t)SN_DET_ABSENT_RAW) {
-        st = SN_DET_ST_ABSENT;
     } else {
-        st = SN_DET_ST_MID;                      /* 中间值：状态不变 */
+        st = SN_DET_ST_ABSENT;
     }
 
     if (SnReport_AutoPoll(st, HAL_GetTick()) != 0u) {
